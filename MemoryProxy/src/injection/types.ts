@@ -63,6 +63,8 @@ export interface AgentTool {
    * Sits at the same level as `input_schema` in the wire format.
    */
   cacheControl?: unknown;
+  /** Protocol-specific fields that must survive a parse/serialize round trip. */
+  metadata?: Record<string, unknown>;
 }
 
 // ── Context Metadata ──────────────────────────────────────────────────────────
@@ -70,7 +72,7 @@ export interface AgentTool {
 /**
  * Protocol identifier.
  */
-export type Protocol = "openai" | "anthropic";
+export type Protocol = "openai" | "openai-responses" | "anthropic";
 
 /**
  * Request-level metadata attached to every AgentContext.

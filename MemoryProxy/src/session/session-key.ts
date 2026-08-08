@@ -13,6 +13,9 @@ export function resolveConversationId(c: Context): string | null {
     c.req.header("x-claude-code-session-id") ?? // Claude Code CLI sends this
     c.req.header("x-chat-id") ??
     c.req.header("x-thread-id") ??
+    c.req.header("thread-id") ?? // Codex Responses HTTP client
+    c.req.header("session-id") ?? // Codex Responses HTTP client
+    c.req.header("x-client-request-id") ?? // Codex fallback, normally the thread id
     null;
   return id && id.length > 0 ? id : null;
 }

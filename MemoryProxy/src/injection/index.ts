@@ -69,6 +69,7 @@ export type { PrewarmOptions, PrewarmResult } from "./prewarm.js";
 export type { ProtocolAdapter } from "./adapters/interface.js";
 export { OpenAIAdapter } from "./adapters/openai.js";
 export { AnthropicAdapter } from "./adapters/anthropic.js";
+export { OpenAIResponsesAdapter } from "./adapters/openai-responses.js";
 
 // Injectors
 export { SkillInjector } from "./injectors/skill-injector.js";
@@ -95,6 +96,7 @@ import type { ProxyConfig } from "../types.js";
 import { InjectionPipeline } from "./pipeline.js";
 import { HookRegistryImpl } from "./registry.js";
 import { OpenAIAdapter } from "./adapters/openai.js";
+import { OpenAIResponsesAdapter } from "./adapters/openai-responses.js";
 import { AnthropicAdapter } from "./adapters/anthropic.js";
 import { SkillInjector } from "./injectors/skill-injector.js";
 import { SkillToolsInjector } from "./injectors/skill-tools-injector.js";
@@ -200,6 +202,7 @@ function buildPipelineBundle(config: ProxyConfig): PipelineBundle {
   const registry = new HookRegistryImpl();
   const adapters = new Map<string, ProtocolAdapter>();
   adapters.set("openai", new OpenAIAdapter());
+  adapters.set("openai-responses", new OpenAIResponsesAdapter());
   adapters.set("anthropic", new AnthropicAdapter());
 
   // Register configured injectors. Each injector reads its own kernel config

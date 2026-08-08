@@ -78,6 +78,9 @@ function deriveSessionKey(c: Context): string {
     c.req.header("x-session-id") ??
     c.req.header("x-chat-id") ??
     c.req.header("x-thread-id") ??
+    c.req.header("thread-id") ??
+    c.req.header("session-id") ??
+    c.req.header("x-client-request-id") ??
     c.req.header("x-claude-code-session-id") ??
     null;
   return conversationId ?? keyId;
@@ -104,9 +107,11 @@ function toIdFields(state: import("../session/types.js").SessionInitState | unde
  */
 function loadSessionIdsL1(sessionKey: string): SessionIdFields | null {
   let state = getSessionStore().get(sessionKey);
-  // 与 skill-bridge 对齐：尝试 codebuddy: / claude-code: 前缀兜底
+  // Try all supported agent prefixes. Codex's injected curl sends the bare
+  // thread id, while the session-init state is keyed as `codex:<thread-id>`.
   if (!state && !sessionKey.includes(":")) {
-    state = getSessionStore().get(`codebuddy:${sessionKey}`)
+    state = getSessionStore().get(`codex:${sessionKey}`)
+        ?? getSessionStore().get(`codebuddy:${sessionKey}`)
         ?? getSessionStore().get(`claude-code:${sessionKey}`);
   }
   return toIdFields(state);
@@ -217,6 +222,21 @@ function selectTargetCtx(ctxs: FixedAssetCtx[], requestedAgentId: unknown): Fixe
 }
 
 const MULTI_SEARCH_SUBPATHS = new Set(["atomic/search", "conversation/search"]);
+
+/** Normalize the two search envelopes exposed by the memory core. */
+export function extractMemorySearchItems(raw: string): Record<string, unknown>[] {
+  const env = JSON.parse(raw) as {
+    data?: { items?: unknown[]; messages?: unknown[] };
+  };
+  const candidates = Array.isArray(env.data?.items)
+    ? env.data.items
+    : Array.isArray(env.data?.messages)
+      ? env.data.messages
+      : [];
+  return candidates.filter(
+    (item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item),
+  );
+}
 
 function limitFromBody(body: Record<string, unknown>, fallback = 5): number {
   const n = typeof body.limit === "number" ? body.limit : fallback;
@@ -343,11 +363,9 @@ export function createMemoryBridgeHandler(
         if (r.status !== "fulfilled" || r.value.status < 200 || r.value.status >= 300) continue;
         okCount++;
         try {
-          const env = JSON.parse(r.value.text) as { data?: { items?: unknown[] } };
-          for (const item of env.data?.items ?? []) {
-            if (!item || typeof item !== "object") continue;
+          for (const item of extractMemorySearchItems(r.value.text)) {
             items.push({
-              ...(item as Record<string, unknown>),
+              ...item,
               source_agent_id: r.value.target.agentId,
               source_agent_name: r.value.target.agentName,
               source_agent_role: r.value.target.isSelf ? "self" : "imported_from",
